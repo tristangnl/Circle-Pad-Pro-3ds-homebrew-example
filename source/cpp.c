@@ -13,10 +13,12 @@
 #include <3ds/ipc.h>
 #include <3ds/synchronization.h>
 #include <stdio.h>
-
+//#include <malloc.h> //no longer need this import since is static allocated in the stack
 #include "cpp.h"
 #include "3ds/services/apt.h"
 #include "3ds/services/hid.h"
+//#include "3ds/thread.h" //no longer need this import
+
 
 #define MILLIS 1000000
 
@@ -103,19 +105,19 @@ static Handle iruserHandle;
 static SharedMemory *iruserSharedMemAddr;
 static u32 iruserSharedMemSize;
 static Handle iruserSharedMemHandle;
-static u8 iruserSharedMemBuffer[0x1000] __attribute__((aligned(0x1000)));//permet d'aligner dans la mémoire et déclare block static dans data ou bss
-
+// Modified
+static u8 iruserSharedMemBuffer[0x1000] __attribute__((aligned(0x1000)));//allows to align a static memory block
 //static Thread iruserThread;
 static Handle iruserThreadHandle;
-static u8 iruserThreadStack[0x400] __attribute__((aligned(8)));
-//j'ai remplacé thread pour ne pas dépendre de thread.c
+static u8 iruserThreadStack[0x400] __attribute__((aligned(8)));//allows to align a static memory block
+// End
 static Handle iruserExitEvent;
 
 static volatile u32 kHeld = 0;
 // Custom addition, not present in the original file from Red Viper
 static volatile u32 kDown = 0;
 static volatile u32 kUp = 0;
-//
+// Added
 static volatile circlePosition cPos = {0, 0};
 static volatile u8 batteryLevel = 0;
 
@@ -176,6 +178,7 @@ Result cppInit(void)
     iruserBaudRate = baud_rate;
     iruserPacketId = 0;
 
+    //Modified
     //iruserSharedMemAddr = memalign(0x1000, iruserSharedMemSize);
     iruserSharedMemAddr = (SharedMemory*)iruserSharedMemBuffer;
     // if (iruserSharedMemAddr == NULL)
@@ -183,21 +186,22 @@ Result cppInit(void)
     //     ret = -1;
     //     goto cleanup0;
     // }
+    // End
 
     ret = srvGetServiceHandle(&iruserHandle, "ir:USER");
-    if(R_FAILED(ret))goto cleanup0;
-    //ça c'est toujours bon avec une mémoire static dans la stack du moment qu'elle est alignée
-    ret = svcCreateMemoryBlock(&iruserSharedMemHandle, (u32)iruserSharedMemAddr, iruserSharedMemSize, MEMPERM_READ, MEMPERM_READWRITE);
-    if (R_FAILED(ret))goto cleanup1;
+    if(R_FAILED(ret)) goto cleanup0;
 
+    ret = svcCreateMemoryBlock(&iruserSharedMemHandle, (u32)iruserSharedMemAddr, iruserSharedMemSize, MEMPERM_READ, MEMPERM_READWRITE);
+    if (R_FAILED(ret)) goto cleanup1;
+    // Modified
     ret = svcCreateEvent(&iruserExitEvent, RESET_ONESHOT);
     if(R_FAILED(ret)) goto cleanup2;
-
     // iruserThread = threadCreate(iruserThreadFunc, NULL, 0x200, 0x28, 0, true);
     // if (iruserThread == NULL) {
     //     ret = -1;
     //     goto cleanup3;
     // }
+    // End
     ret = svcCreateThread(&iruserThreadHandle, iruserThreadFunc, 0,
     (u32*)(iruserThreadStack + sizeof(iruserThreadStack)), 0x28, 0);
     if (R_FAILED(ret)) goto cleanup3;
@@ -209,10 +213,12 @@ Result cppInit(void)
     cleanup2:
     svcCloseHandle(iruserSharedMemHandle);
     cleanup1:
+    //Modified
     svcCloseHandle(iruserHandle);
     //cleanup1:
     //free(iruserSharedMemAddr);
     //iruserSharedMemAddr = NULL;
+    // End
     cleanup0:
     AtomicDecrement(&iruserRefCount);
     return ret;
@@ -227,9 +233,11 @@ void cppExit()
     if (AtomicDecrement(&iruserRefCount)) return;
 
     svcSignalEvent(iruserExitEvent);
+    // Modified
     //threadJoin(iruserThread, 20 * MILLIS);
     svcWaitSynchronization(iruserThreadHandle, 20 * MILLIS);
     svcCloseHandle(iruserThreadHandle);
+    // End
 }
 
 bool cppGetConnected(void) {
@@ -248,12 +256,11 @@ u32 cppKeysDown(void)
 {
     return kDown;
 }
-
 u32 cppKeysUp(void)
 {
     return kUp;
 }
-//
+// End
 u8 cppBatteryLevel(void) {
     return batteryLevel;
 }
@@ -403,7 +410,7 @@ static void iruserThreadFunc(void* param) {
             // Custom addition, not present in the original file from Red Viper
             kDown = keys & ~kHeld;
             kUp   = ~keys & kHeld;
-            //
+            // End
             kHeld = keys;
 
             batteryLevel = input_response.battery_level;
@@ -419,11 +426,12 @@ static void iruserThreadFunc(void* param) {
     iruserDisconnect();
     svcCloseHandle(iruserSharedMemHandle);
     svcCloseHandle(iruserHandle);
-    svcExitThread(); //on sort du thread
-
+    // Modified
+    svcExitThread();
     //free(iruserSharedMemAddr);
     //iruserSharedMemAddr = NULL;
     //iruserSharedMemSize = 0;
+    // End
 }
 
 static u32 iruserReadPacket(void *out, u32 out_len)
