@@ -12,7 +12,6 @@
 #include <3ds/srv.h>
 #include <3ds/ipc.h>
 #include <3ds/synchronization.h>
-#include <malloc.h>
 #include <stdio.h>
 
 #include "cpp.h"
@@ -105,6 +104,7 @@ static Handle iruserHandle;
 static SharedMemory *iruserSharedMemAddr;
 static u32 iruserSharedMemSize;
 static Handle iruserSharedMemHandle;
+static u8 iruserSharedMemBuffer[0x1000] __attribute__((aligned(0x1000)));//permet d'aligner dans la mémoire et déclare block static dans data ou bss
 
 static Thread iruserThread;
 static Handle iruserExitEvent;
@@ -174,39 +174,40 @@ Result cppInit(void)
     iruserBaudRate = baud_rate;
     iruserPacketId = 0;
 
-    iruserSharedMemAddr = memalign(0x1000, iruserSharedMemSize);
-    if (iruserSharedMemAddr == NULL)
-    {
-        ret = -1;
-        goto cleanup0;
-    }
+    //iruserSharedMemAddr = memalign(0x1000, iruserSharedMemSize);
+    iruserSharedMemAddr = (SharedMemory*)iruserSharedMemBuffer;
+    // if (iruserSharedMemAddr == NULL)
+    // {
+    //     ret = -1;
+    //     goto cleanup0;
+    // }
 
     ret = srvGetServiceHandle(&iruserHandle, "ir:USER");
-    if(R_FAILED(ret))goto cleanup1;
-
+    if(R_FAILED(ret))goto cleanup0;
+    //ça c'est toujours bon avec une mémoire static dans la stack du moment qu'elle est alignée
     ret = svcCreateMemoryBlock(&iruserSharedMemHandle, (u32)iruserSharedMemAddr, iruserSharedMemSize, MEMPERM_READ, MEMPERM_READWRITE);
-    if (R_FAILED(ret))goto cleanup2;
+    if (R_FAILED(ret))goto cleanup1;
 
     ret = svcCreateEvent(&iruserExitEvent, RESET_ONESHOT);
-    if(R_FAILED(ret)) goto cleanup3;
+    if(R_FAILED(ret)) goto cleanup2;
 
     iruserThread = threadCreate(iruserThreadFunc, NULL, 0x200, 0x28, 0, true);
     if (iruserThread == NULL) {
         ret = -1;
-        goto cleanup4;
+        goto cleanup3;
     }
 
     return 0;
 
-    cleanup4:
-    svcCloseHandle(iruserExitEvent);
     cleanup3:
-    svcCloseHandle(iruserSharedMemHandle);
+    svcCloseHandle(iruserExitEvent);
     cleanup2:
-    svcCloseHandle(iruserHandle);
+    svcCloseHandle(iruserSharedMemHandle);
     cleanup1:
-    free(iruserSharedMemAddr);
-    iruserSharedMemAddr = NULL;
+    svcCloseHandle(iruserHandle);
+    //cleanup1:
+    //free(iruserSharedMemAddr);
+    //iruserSharedMemAddr = NULL;
     cleanup0:
     AtomicDecrement(&iruserRefCount);
     return ret;
@@ -412,9 +413,9 @@ static void iruserThreadFunc(void* param) {
     svcCloseHandle(iruserSharedMemHandle);
     svcCloseHandle(iruserHandle);
 
-    free(iruserSharedMemAddr);
-    iruserSharedMemAddr = NULL;
-    iruserSharedMemSize = 0;
+    //free(iruserSharedMemAddr);
+    //iruserSharedMemAddr = NULL;
+    //iruserSharedMemSize = 0;
 }
 
 static u32 iruserReadPacket(void *out, u32 out_len)
