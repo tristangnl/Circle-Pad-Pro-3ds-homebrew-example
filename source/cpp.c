@@ -17,7 +17,6 @@
 #include "cpp.h"
 #include "3ds/services/apt.h"
 #include "3ds/services/hid.h"
-#include "3ds/thread.h"
 
 #define MILLIS 1000000
 
@@ -106,7 +105,10 @@ static u32 iruserSharedMemSize;
 static Handle iruserSharedMemHandle;
 static u8 iruserSharedMemBuffer[0x1000] __attribute__((aligned(0x1000)));//permet d'aligner dans la mémoire et déclare block static dans data ou bss
 
-static Thread iruserThread;
+//static Thread iruserThread;
+static Handle iruserThreadHandle;
+static u8 iruserThreadStack[0x400] __attribute__((aligned(8)));
+//j'ai remplacé thread pour ne pas dépendre de thread.c
 static Handle iruserExitEvent;
 
 static volatile u32 kHeld = 0;
@@ -191,11 +193,14 @@ Result cppInit(void)
     ret = svcCreateEvent(&iruserExitEvent, RESET_ONESHOT);
     if(R_FAILED(ret)) goto cleanup2;
 
-    iruserThread = threadCreate(iruserThreadFunc, NULL, 0x200, 0x28, 0, true);
-    if (iruserThread == NULL) {
-        ret = -1;
-        goto cleanup3;
-    }
+    // iruserThread = threadCreate(iruserThreadFunc, NULL, 0x200, 0x28, 0, true);
+    // if (iruserThread == NULL) {
+    //     ret = -1;
+    //     goto cleanup3;
+    // }
+    ret = svcCreateThread(&iruserThreadHandle, iruserThreadFunc, 0,
+    (u32*)(iruserThreadStack + sizeof(iruserThreadStack)), 0x28, 0);
+    if (R_FAILED(ret)) goto cleanup3;
 
     return 0;
 
@@ -222,7 +227,9 @@ void cppExit()
     if (AtomicDecrement(&iruserRefCount)) return;
 
     svcSignalEvent(iruserExitEvent);
-    threadJoin(iruserThread, 20 * MILLIS);
+    //threadJoin(iruserThread, 20 * MILLIS);
+    svcWaitSynchronization(iruserThreadHandle, 20 * MILLIS);
+    svcCloseHandle(iruserThreadHandle);
 }
 
 bool cppGetConnected(void) {
@@ -412,6 +419,7 @@ static void iruserThreadFunc(void* param) {
     iruserDisconnect();
     svcCloseHandle(iruserSharedMemHandle);
     svcCloseHandle(iruserHandle);
+    svcExitThread(); //on sort du thread
 
     //free(iruserSharedMemAddr);
     //iruserSharedMemAddr = NULL;
