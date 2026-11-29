@@ -93,10 +93,13 @@ int main(int argc, char **argv){
             extraPadInit(&conf);
             extraPadLaunch(&conf);
 			if (cppToggle) cppInit();
-		} 
+		}
 		if(!new3ds){
+			cppScanInput();
+
 			if(cppConnected){
 				kHeld |= cppKeysHeld(); //binary or, to add input from Circle Pad Pro
+				kDown |= cppKeysDown(); //binary or, to add input from Circle Pad Pro
 			}
 			circlePosition circlePadPro;
 

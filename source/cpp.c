@@ -109,12 +109,14 @@ static Handle iruserSharedMemHandle;
 static Thread iruserThread;
 static Handle iruserExitEvent;
 
-static volatile u32 kHeld = 0;
 // Custom addition, not present in the original file from Red Viper
-static volatile u32 kDown = 0;
-static volatile u32 kUp = 0;
+// written by the IR thread
+static volatile u32 irKeys;
+static volatile circlePosition irCPos;
+// used and updated by the main thread via cppScanInput()
+static u32 kOld, kHeld, kDown, kUp;
+static circlePosition cPos;
 //
-static volatile circlePosition cPos = {0, 0};
 static volatile u8 batteryLevel = 0;
 
 static int iruserRefCount = 0;
@@ -220,6 +222,8 @@ void cppExit()
 
     if (AtomicDecrement(&iruserRefCount)) return;
 
+    kOld = kHeld = kDown = kUp = 0;
+    
     svcSignalEvent(iruserExitEvent);
     threadJoin(iruserThread, 20 * MILLIS);
 }
@@ -236,6 +240,17 @@ u32 cppKeysHeld(void) {
     return kHeld;
 }
 // Custom addition, not present in the original file from Red Viper
+
+void cppScanInput(void) {
+    kOld = kHeld;
+    
+    kHeld    = irKeys;
+    cPos  = irCPos;
+
+    kDown = (~kOld) & kHeld;
+    kUp   = kOld & (~kHeld);
+}
+
 u32 cppKeysDown(void)
 {
     return kDown;
@@ -305,9 +320,9 @@ static void iruserDisconnect(void) {
     __IRUSER_ClearSendBuffer();
     __IRUSER_FinalizeIrnop();
     batteryLevel = 0;
-    kHeld = 0;
-    cPos.dx = 0;
-    cPos.dy = 0;
+    irKeys = 0;
+    irCPos.dx = 0;
+    irCPos.dy = 0;
 }
 
 static void iruserThreadFunc(void* param) {
@@ -388,18 +403,15 @@ static void iruserThreadFunc(void* param) {
             if (ret == SAR_READERROR) continue; // Ignore read errors.
             if (input_response.head != 0x10) continue;
 
-            cPos.dx = (s16)((float)(s16)(input_response.pad_x - calibration_data.x_offset) * calibration_data.x_scale) / 8;
-            cPos.dy = (s16)((float)(s16)(input_response.pad_y - calibration_data.y_offset) * calibration_data.y_scale) / 8;
+            irCPos.dx = (s16)((float)(s16)(input_response.pad_x - calibration_data.x_offset) * calibration_data.x_scale) / 8;
+            irCPos.dy = (s16)((float)(s16)(input_response.pad_y - calibration_data.y_offset) * calibration_data.y_scale) / 8;
             
             u32 keys = 0;
             if (!input_response.r_up) keys |= KEY_R;
             if (!input_response.zl_up) keys |= KEY_ZL;
             if (!input_response.zr_up) keys |= KEY_ZR;
-            // Custom addition, not present in the original file from Red Viper
-            kDown = keys & ~kHeld;
-            kUp   = ~keys & kHeld;
-            //
-            kHeld = keys;
+
+            irKeys = keys;
 
             batteryLevel = input_response.battery_level;
         }
