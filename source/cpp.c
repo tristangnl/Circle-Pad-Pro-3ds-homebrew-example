@@ -12,7 +12,7 @@
 #include <3ds/srv.h>
 #include <3ds/ipc.h>
 #include <3ds/synchronization.h>
-#include <stdio.h>
+//#include <stdio.h> //no longer need this import since is static allocated in the stack
 //#include <malloc.h> //no longer need this import since is static allocated in the stack
 #include "cpp.h"
 #include "3ds/services/apt.h"

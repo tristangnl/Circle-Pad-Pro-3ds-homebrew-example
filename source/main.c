@@ -37,7 +37,7 @@ int main(int argc, char **argv){
 	printf("\x1b[2;1HPress Start to exit.");
 	printf("\x1b[4;1HCircle Pad position:          x: +000  y: +000");
 	printf("\x1b[6;1Hpress X to toggle the Circle Pad Pro: %s",cppSearch[cppToggle]);
-	printf("\x1b[7;1HCircle Pad Pro state: %s",cppConnection[cppConnected]);
+	printf("\x1b[7;1HCircle Pad Pro status: %s",cppConnection[cppConnected]);
 	printf("\x1b[8;1HCircle Pad Pro battery:    ");
 
 	printf("\x1b[10;1Hpress A to calibrate the Circle Pad Pro");
@@ -113,7 +113,7 @@ int main(int argc, char **argv){
 				printf("\x1b[6;1Hpress X to toggle the Circle Pad Pro: %s",cppSearch[cppToggle]);
 			}
 			cppConnected = cppGetConnected();
-			printf("\x1b[7;1HCircle Pad Pro state: %s",cppConnection[cppConnected]);
+			printf("\x1b[7;1HCircle Pad Pro status: %s",cppConnection[cppConnected]);
 
 			if(cppConnected){
 				cppBatteryPercentage = (cppBatteryLevel() * 100) / 255;
