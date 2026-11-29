@@ -26,10 +26,10 @@ int main(int argc, char **argv){
 	// if(R_FAILED(hidInit())) hang("Error: hidInit()"); //better but not necessary
 
 	bool cppToggle = false;
-	bool cppConnected = cppGetConnected();
-	char cppSearch[2][9]={"unactive","active  "};
-	char cppConnection[2][14]={"not connected","connected    "};
-	u8 cppBatteryPercentage = 0; //the percentage of the battery of Circle Pad Pro
+	bool cppConnected = cppGetConnected(); //=false
+	const char *cppSearch[] = {"unactive","active  "};
+	const char *cppConnection[] = {"not connected","connected    "};
+	const char *cppBatteryStatus[] = {"Low(0) ", "Good(1)" };
 
 	bool new3ds = false;
 	APT_CheckNew3DS(&new3ds);//test if the console is a new 3ds
@@ -38,7 +38,7 @@ int main(int argc, char **argv){
 	printf("\x1b[4;1HCircle Pad position:          x: +000  y: +000");
 	printf("\x1b[6;1Hpress X to toggle the Circle Pad Pro: %s",cppSearch[cppToggle]);
 	printf("\x1b[7;1HCircle Pad Pro status: %s",cppConnection[cppConnected]);
-	printf("\x1b[8;1HCircle Pad Pro battery:    ");
+	//printf("\x1b[8;1HCircle Pad Pro battery:    ");
 
 	printf("\x1b[10;1Hpress A to calibrate the Circle Pad Pro");
 
@@ -96,7 +96,7 @@ int main(int argc, char **argv){
 		} 
 		if(!new3ds){
 			if(cppConnected){
-				kHeld |= cppKeysHeld(); //binary or to add input from Circle Pad Pro
+				kHeld |= cppKeysHeld(); //binary or, to add input from Circle Pad Pro
 			}
 			circlePosition circlePadPro;
 
@@ -115,11 +115,14 @@ int main(int argc, char **argv){
 			cppConnected = cppGetConnected();
 			printf("\x1b[7;1HCircle Pad Pro status: %s",cppConnection[cppConnected]);
 
-			if(cppConnected){
-				cppBatteryPercentage = (cppBatteryLevel() * 100) / 255;
-				printf("\x1b[8;1HCircle Pad Pro battery: %d%%", cppBatteryPercentage);
-			}
-			else printf("\x1b[8;1HCircle Pad Pro battery:     ");
+			// TODO: Determine how the Circle Pad Pro battery level is encoded.
+			// The meaning of bits 0-4 in the IR response is still uncertain.
+			// There is a simplified battery status (0 = low, 1 = good),
+			// but the exact mapping between the raw IR data and this status is unknown.
+			// if(cppConnected){
+			// 	printf("\x1b[8;1HCircle Pad Pro battery: %s", cppBatteryStatus[cppBatteryLevel()]);
+			// }
+			// else printf("\x1b[8;1HCircle Pad Pro battery:     ");
 			
 			printf("\x1b[12;1HCircle Pad Pro position (old): x: %+04d  y: %+04d",circlePadPro.dx, circlePadPro.dy);
 			

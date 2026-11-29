@@ -14,7 +14,7 @@ void cppExit(void);
 bool cppGetConnected(void);
 void cppCircleRead(circlePosition *pos);
 u32 cppKeysHeld(void);
-u8 cppBatteryLevel(void);
+u8 cppBatteryLevel(void);//1 = High level, 0 = Low level (remaining approximately one day of continuous operation)
 // Custom addition, not present in the original file from Red Viper
 u32 cppKeysDown(void);
 u32 cppKeysUp(void);

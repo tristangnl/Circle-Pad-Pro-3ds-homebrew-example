@@ -246,6 +246,9 @@ u32 cppKeysUp(void)
     return kUp;
 }
 //
+//1 = High level, 0 = Low level (remaining approximately one day of continuous operation)
+//For the moment this is not implemented
+//Dont use this function
 u8 cppBatteryLevel(void) {
     return batteryLevel;
 }
