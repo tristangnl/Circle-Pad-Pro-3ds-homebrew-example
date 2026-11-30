@@ -109,15 +109,17 @@ static Handle iruserSharedMemHandle;
 static Thread iruserThread;
 static Handle iruserExitEvent;
 
-// Custom addition, not present in the original file from Red Viper
 // written by the IR thread
 static volatile u32 irKeys;
-static volatile circlePosition irCPos;
+// dx (low 16 bits) and dy (high 16 bits) are packed into one aligned u32 shared between IR thread (writer) and the main thread (reader).
+// each update is a single 32-bit store and each read a single 32-bit load. On the 3DS ARM11, an aligned 32-bit access is atomic. That way, we can avoid the use of a lock.
+// the reader always gets a dx and dy from the same sample, never a mix of two.
+static volatile u32 irCPosPacked;
+static volatile u8 batteryLevel = 0;
+
 // used and updated by the main thread via cppScanInput()
 static u32 kOld, kHeld, kDown, kUp;
 static circlePosition cPos;
-//
-static volatile u8 batteryLevel = 0;
 
 static int iruserRefCount = 0;
 
@@ -239,13 +241,15 @@ void cppCircleRead(circlePosition *pos) {
 u32 cppKeysHeld(void) {
     return kHeld;
 }
-// Custom addition, not present in the original file from Red Viper
 
 void cppScanInput(void) {
     kOld = kHeld;
-    
+
     kHeld    = irKeys;
-    cPos  = irCPos;
+
+    u32 p = irCPosPacked;
+    cPos.dx = (s16)(p & 0xFFFF);
+    cPos.dy = (s16)(p >> 16);
 
     kDown = (~kOld) & kHeld;
     kUp   = kOld & (~kHeld);
@@ -260,7 +264,7 @@ u32 cppKeysUp(void)
 {
     return kUp;
 }
-//
+
 //1 = High level, 0 = Low level (remaining approximately one day of continuous operation)
 //For the moment this is not implemented
 //Dont use this function
@@ -321,8 +325,7 @@ static void iruserDisconnect(void) {
     __IRUSER_FinalizeIrnop();
     batteryLevel = 0;
     irKeys = 0;
-    irCPos.dx = 0;
-    irCPos.dy = 0;
+    irCPosPacked = 0;
 }
 
 static void iruserThreadFunc(void* param) {
@@ -403,10 +406,14 @@ static void iruserThreadFunc(void* param) {
             if (ret == SAR_READERROR) continue; // Ignore read errors.
             if (input_response.head != 0x10) continue;
 
-            irCPos.dx = (s16)((float)(s16)(input_response.pad_x - calibration_data.x_offset) * calibration_data.x_scale) / 8;
-            irCPos.dy = (s16)((float)(s16)(input_response.pad_y - calibration_data.y_offset) * calibration_data.y_scale) / 8;
+            // Compute both axes locally first, then publish them together with a single 32-bit store.
+            // Writing dx and dy separately would let the main thread read a half-updated position (new dx with an old dy or vice versa) 
+            s16 dx = (s16)((float)(s16)(input_response.pad_x - calibration_data.x_offset) * calibration_data.x_scale) / 8;
+            s16 dy = (s16)((float)(s16)(input_response.pad_y - calibration_data.y_offset) * calibration_data.y_scale) / 8;
+            irCPosPacked = ((u32)(u16)dy << 16) | (u16)dx;
             
             u32 keys = 0;
+
             if (!input_response.r_up) keys |= KEY_R;
             if (!input_response.zl_up) keys |= KEY_ZL;
             if (!input_response.zr_up) keys |= KEY_ZR;
