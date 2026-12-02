@@ -243,6 +243,8 @@ u32 cppKeysHeld(void) {
 }
 
 void cppScanInput(void) {
+    if(iruserRefCount==0) return;
+
     u32 p = irCPosPacked;
     cPos.dx = (s16)(p & 0xFFFF);
     cPos.dy = (s16)(p >> 16);
