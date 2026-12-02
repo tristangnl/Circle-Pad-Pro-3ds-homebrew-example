@@ -243,13 +243,18 @@ u32 cppKeysHeld(void) {
 }
 
 void cppScanInput(void) {
-    kOld = kHeld;
-
-    kHeld    = irKeys;
-
     u32 p = irCPosPacked;
     cPos.dx = (s16)(p & 0xFFFF);
     cPos.dy = (s16)(p >> 16);
+
+    kOld = kHeld;
+
+    kHeld = irKeys;
+
+    if (cPos.dx >= 41) kHeld |= KEY_CSTICK_RIGHT;
+    else if (cPos.dx <= -41) kHeld |= KEY_CSTICK_LEFT;
+    if (cPos.dy >= 41) kHeld |= KEY_CSTICK_UP;
+    else if (cPos.dy <= -41) kHeld |= KEY_CSTICK_DOWN;
 
     kDown = (~kOld) & kHeld;
     kUp   = kOld & (~kHeld);

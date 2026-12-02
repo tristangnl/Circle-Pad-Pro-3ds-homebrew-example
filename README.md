@@ -7,26 +7,11 @@ I created this simple example program to show homebrew developers how to **integ
 ---
 ## Features
 
-### APP
-- **Both models:**
-    - Print Circle Pad Pro **connection state**
-    - Print Circle Pad Pro **battery level**
-    - Print **Circle Pad** position (x,y)
-    - **Calibrate** the Circle Pad Pro
-
-- **O3ds:**
-    - Print **Circle Pad Pro** Circle position (x,y)
-    - Print Circle Pad Pro **held keys** (ZR,ZL and R)
-
-- **N3ds:**
-    - Print **Cstick(nub)** position (x,y)
-    - Print **held N3ds-only keys** (ZR and ZL)
-    
-### Source files
-- Get all values printed in **APP**
-- **New features** that I've added:
-    - Get CPP keys **pressed** this frame (down keys)
-    - Get CPP keys **released** this frame (up keys)
+- Display the Circle Pad Pro **connection status**.
+- **Calibrate** the Circle Pad Pro.
+- Display the **left Circle Pad** and **right Circle Pad Pro / C-Stick** position (x,y).
+- Display the **buttons input states** (ZR,ZL and R) from the Circle Pad Pro / new 3DS.
+- Display the **R button input state independently**, distinguishing between the 3DS and the Circle Pad Pro.
 
 > [!WARNING]
 > opening the Rosalina menu will cause input lag once closed.
@@ -34,7 +19,7 @@ I created this simple example program to show homebrew developers how to **integ
 ---
 ## Screenshots
 
-![interface](screenshots/2025-12-20_00-21-42.510_top.bmp)
+![interface](screenshots/2026-12-02_18-03-38.662_top.bmp)
 
 ![calibration applet](screenshots/2025-12-19_23-32-09.078_top.bmp)
 

@@ -11,6 +11,10 @@
 #include "cpp.h" //for cpp services
 #include "extrapad.h" //for applet extrapad
 
+void printButtonState(int row, const char *name, u32 key, u32 held, u32 down, u32 up)
+{
+	printf("\x1b[%d;1H%-12s | %s | %s | %s |", row, name, (down & key) ? "down" : "    ", (held & key) ? "held" : "    ", (up & key) ? "up" : "  ");
+}
 
 int main(int argc, char **argv){
 	// Initialize services
@@ -35,59 +39,35 @@ int main(int argc, char **argv){
 	APT_CheckNew3DS(&new3ds);//test if the console is a new 3ds
 
 	printf("\x1b[2;1HPress Start to exit.");
-	printf("\x1b[4;1HCircle Pad position:          x: +000  y: +000");
-	printf("\x1b[6;1Hpress X to toggle the Circle Pad Pro: %s",cppSearch[cppToggle]);
-	printf("\x1b[7;1HCircle Pad Pro status: %s",cppConnection[cppConnected]);
-	//printf("\x1b[8;1HCircle Pad Pro battery:    ");
+	printf("\x1b[4;1Hpress X to toggle the Circle Pad Pro: %s",cppSearch[cppToggle]);
+	printf("\x1b[5;1HCircle Pad Pro status: %s",cppConnection[cppConnected]);
+	//printf("\x1b[6;1HCircle Pad Pro battery:    ");
 
-	printf("\x1b[10;1Hpress A to calibrate the Circle Pad Pro");
-
-	printf("\x1b[12;1HCircle Pad Pro position (old): x: +000  y: +000");
-
-	printf("\x1b[14;1HZR Circle Pad Pro:");
-	printf("\x1b[15;1HZL Circle Pad Pro:"); 
-	printf("\x1b[16;1HR  Circle Pad Pro:"); 
-
-	printf("\x1b[18;1HCPAD_UP:");
-	printf("\x1b[19;1HCPAD_RIGHT:");
-	printf("\x1b[20;1HCPAD_DOWN:");
-	printf("\x1b[21;1HCPAD_LEFT:");
-		
-	printf("\x1b[18;20HCSTICK_UP/CPP:");
-	printf("\x1b[19;20HCSTICK_RIGHT/CPP:");
-	printf("\x1b[20;20HCSTICK_DOWN/CPP:");
-	printf("\x1b[21;20HCSTICK_LEFT/CPP:");
-
-	printf("\x1b[23;1Hcstick position (new):         x:+000  y:+000");
-	printf("\x1b[25;1HZR new3ds:");
-	printf("\x1b[26;1HZL new3ds:"); 
-
+	printf("\x1b[7;1Hpress A to calibrate the Circle Pad Pro");
 
 	while(aptMainLoop()) {
 		hidScanInput();
-		
+
 		//hidKeysHeld returns information about which buttons have are held down in this frame
-		u32 kHeld = hidKeysHeld();
+		u32 kHeld, kHeldHid = kHeld = hidKeysHeld();// Declare kHeld and kHeldHid (which will be useful later), initialized with hidKeysHeld().
+		if(kHeld & KEY_START) break;
 		
 		//hidKeysDown returns information about which buttons have been just pressed (and they weren't in the previous frame)
-		u32 kDown = hidKeysDown();
+		u32 kDownHid = hidKeysDown();
 
-		if(kHeld & KEY_START) break;
+		//hidKeysUp returns information about which buttons have been just released
+		u32 kUpHid = hidKeysUp();
 
-		circlePosition circlePad;
+		u32 kHeldCpp = 0, kDownCpp = 0, kUpCpp = 0;
+		u32 kDown = 0, kUp = 0;
+
+		circlePosition leftCirclePad;
+		circlePosition rightCirclePad; //CPP or C-Stick
+
 		//Read the Circle Pad position (see "reads-controls" from libctru's examples)
-		hidCircleRead(&circlePad);
-		printf("\x1b[4;1HCircle Pad position:           x: %+04d  y: %+04d",circlePad.dx, circlePad.dy);
-		if (kHeld & KEY_CPAD_UP) printf("\x1b[18;1HCPAD_UP:    held");
-		else printf("\x1b[18;1HCPAD_UP:        ");
-		if (kHeld & KEY_CPAD_RIGHT) printf("\x1b[19;1HCPAD_RIGHT: held");
-		else printf("\x1b[19;1HCPAD_RIGHT:     ");
-		if (kHeld & KEY_CPAD_DOWN) printf("\x1b[20;1HCPAD_DOWN:  held");
-		else printf("\x1b[20;1HCPAD_DOWN:      ");
-		if (kHeld & KEY_CPAD_LEFT) printf("\x1b[21;1HCPAD_LEFT:  held");
-		else printf("\x1b[21;1HCPAD_LEFT:      ");
+		hidCircleRead(&leftCirclePad);
 
-		if (kDown & KEY_A){ // run the applet program for the calibration of cpp. It doesn't work with the cstick yet.
+		if (kDownHid & KEY_A){ // run the applet program for the calibration of cpp. It doesn't work with the cstick yet.
 			if (cppToggle) cppExit(); //warning this is important (if using cpp) otherwise the applet will crash
             extraPadConf conf;
             extraPadInit(&conf);
@@ -97,69 +77,70 @@ int main(int argc, char **argv){
 		if(!new3ds){
 			cppScanInput();
 
-			if(cppConnected){
-				kHeld |= cppKeysHeld(); //binary or, to add input from Circle Pad Pro
-				kDown |= cppKeysDown(); //binary or, to add input from Circle Pad Pro
-			}
-			circlePosition circlePadPro;
+			kHeldCpp = cppKeysHeld();
+			kDownCpp = cppKeysDown();
+			kUpCpp   = cppKeysUp();
 
-			//Read the Circle Pad Pro position
-			cppCircleRead(&circlePadPro);
-			if (circlePadPro.dx >= 41) kHeld |= KEY_CSTICK_RIGHT;
-			else if (circlePadPro.dx <= -41) kHeld |= KEY_CSTICK_LEFT;
-			if (circlePadPro.dy >= 41) kHeld |= KEY_CSTICK_UP;
-			else if (circlePadPro.dy <= -41) kHeld |= KEY_CSTICK_DOWN;
+			//Read the Circle Pad Pro(old3ds) position
+			cppCircleRead(&rightCirclePad);
 
-			if (kDown & KEY_X){
+			if (kDownHid & KEY_X){
 				cppToggle = !cppToggle;
 				cppToggle ? cppInit() : cppExit(); //initialise or exit circle pad pro connection service
-				printf("\x1b[6;1Hpress X to toggle the Circle Pad Pro: %s",cppSearch[cppToggle]);
+				printf("\x1b[4;1Hpress X to toggle the Circle Pad Pro: %s",cppSearch[cppToggle]);
 			}
 			cppConnected = cppGetConnected();
-			printf("\x1b[7;1HCircle Pad Pro status: %s",cppConnection[cppConnected]);
+			printf("\x1b[5;1HCircle Pad Pro status: %s",cppConnection[cppConnected]);
 
 			// TODO: Determine how the Circle Pad Pro battery level is encoded.
 			// The meaning of bits 0-4 in the IR response is still uncertain.
 			// There is a simplified battery status (0 = low, 1 = good),
 			// but the exact mapping between the raw IR data and this status is unknown.
 			// if(cppConnected){
-			// 	printf("\x1b[8;1HCircle Pad Pro battery: %s", cppBatteryStatus[cppBatteryLevel()]);
+			// 	printf("\x1b[6;1HCircle Pad Pro battery: %s", cppBatteryStatus[cppBatteryLevel()]);
 			// }
-			// else printf("\x1b[8;1HCircle Pad Pro battery:     ");
-			
-			printf("\x1b[12;1HCircle Pad Pro position (old): x: %+04d  y: %+04d",circlePadPro.dx, circlePadPro.dy);
-			
-			if(cppConnected){
-				if(kHeld & KEY_ZR) printf("\x1b[14;1HZR Circle Pad Pro: held");
-				else printf("\x1b[14;1HZR Circle Pad Pro:     ");
-				if(kHeld & KEY_ZL) printf("\x1b[15;1HZL Circle Pad Pro: held");
-				else printf("\x1b[15;1HZL Circle Pad Pro:     "); 
-				if(kHeld & KEY_R) printf("\x1b[16;1HR  Circle Pad Pro: held");
-				else printf("\x1b[16;1HR  Circle Pad Pro:     "); 
-			}
+			// else printf("\x1b[6;1HCircle Pad Pro battery:       ");
 		}
 		else{
-			circlePosition cStick;
-
 			//Read the cstick(new3ds) position
-			hidCstickRead(&cStick);
-		
-			printf("\x1b[23;1Hcstick position (new):         x: %+04d  y: %+04d",cStick.dx, cStick.dy);
-			if(kHeld & KEY_ZR) printf("\x1b[25;1HZR new3ds: held");
-			else printf("\x1b[25;1HZR new3ds:     ");
-			if(kHeld & KEY_ZL) printf("\x1b[26;1HZL new3ds: held");
-			else printf("\x1b[26;1HZL new3ds:     "); 
+			hidCstickRead(&rightCirclePad);
 		}
-		if (kHeld & KEY_CSTICK_UP) printf("\x1b[18;20HCSTICK_UP/CPP:    held");
-		else printf("\x1b[18;20HCSTICK_UP/CPP:        ");
-		if (kHeld & KEY_CSTICK_RIGHT) printf("\x1b[19;20HCSTICK_RIGHT/CPP: held");
-		else printf("\x1b[19;20HCSTICK_RIGHT/CPP:     ");
-		if (kHeld & KEY_CSTICK_DOWN) printf("\x1b[20;20HCSTICK_DOWN/CPP:  held");
-		else printf("\x1b[20;20HCSTICK_DOWN/CPP:      ");
-		if (kHeld & KEY_CSTICK_LEFT) printf("\x1b[21;20HCSTICK_LEFT/CPP:  held");
-		else printf("\x1b[21;20HCSTICK_LEFT/CPP:      ");
+
+		// Since there are two R buttons (CPP and 3DS), we don't want to trigger duplicate DOWN or UP events when both buttons are pressed or released.
+		kDown |= kDownCpp & ~kHeldHid; // Add CPP DOWN only if the R button is not already held on HID.
+		kDown |= kDownHid & ~kHeldCpp; // Add HID DOWN only if the R button is not already held on CPP.
+		kDown |= kDownCpp & kDownHid;  // Keep DOWN if both R buttons are pressed simultaneously.
+		kUp   |= kUpCpp & ~kHeldHid; // Add CPP UP only if the R button is not already held on HID.
+		kUp   |= kUpHid & ~kHeldCpp; // Add HID UP only if the R button is not already held on CPP.
+		kUp   |= kUpCpp & kUpHid;    // Keep UP if both R buttons are released simultaneously.
+		kHeld |= kHeldCpp; //binary or, to add input from Circle Pad Pro
 		
-    	
+		printf("\x1b[10;1HLeft  Circle Pad position: x: %+04d  y: %+04d",leftCirclePad.dx, leftCirclePad.dy);
+		printf("\x1b[11;1HRight Circle Pad position: x: %+04d  y: %+04d",rightCirclePad.dx, rightCirclePad.dy);
+
+		printf("\x1b[14;1HKEY          | down | held | up |");
+		printf("\x1b[15;1H-------------|------|------|----|");
+
+		printButtonState(16, "CPAD_UP",      KEY_CPAD_UP,      kHeld, kDown, kUp); // = Left Stick Up
+		printButtonState(17, "CPAD_RIGHT",   KEY_CPAD_RIGHT,   kHeld, kDown, kUp); // = Left Stick Right
+		printButtonState(18, "CPAD_DOWN",    KEY_CPAD_DOWN,    kHeld, kDown, kUp); // = Left Stick Down
+		printButtonState(19, "CPAD_LEFT",    KEY_CPAD_LEFT,    kHeld, kDown, kUp); // = Left Stick Left
+
+		printf("\x1b[20;1H             |      |      |    |");
+
+		printButtonState(21, "CSTICK_UP",    KEY_CSTICK_UP,    kHeld, kDown, kUp); // = Right Stick Up
+		printButtonState(22, "CSTICK_RIGHT", KEY_CSTICK_RIGHT, kHeld, kDown, kUp); // = Right Stick Right
+		printButtonState(23, "CSTICK_DOWN",  KEY_CSTICK_DOWN,  kHeld, kDown, kUp); // = Right Stick Down
+		printButtonState(24, "CSTICK_LEFT",  KEY_CSTICK_LEFT,  kHeld, kDown, kUp); // = Right Stick Left
+
+		printf("\x1b[25;1H             |      |      |    |");
+
+		printButtonState(26, "ZR",           KEY_ZR,           kHeld, kDown, kUp);
+		printButtonState(27, "ZL",			 KEY_ZL,           kHeld, kDown, kUp);
+		printButtonState(28, "R",			 KEY_R,            kHeld, kDown, kUp);
+		printButtonState(29, "R (3DS)",      KEY_R,            kHeldHid, kDownHid, kUpHid);
+		printButtonState(30, "R (CPP)",      KEY_R,            kHeldCpp, kDownCpp, kUpCpp);
+
 		// Flush and swap framebuffers
 		gfxFlushBuffers();
 		gfxSwapBuffers();
