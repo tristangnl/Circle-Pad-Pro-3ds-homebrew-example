@@ -384,9 +384,10 @@ static void iruserThreadFunc(void* param) {
             }
         }
 
+        //seems useless but why not
         if (!calibration_data_found) {
-            for (int i = 0; i < 0x40; i++) {
-                calibration_request.offset = 0x400 + i;
+            for (int i = 0; i < 4 && !calibration_data_found; i++) {
+                calibration_request.offset = 0x400 + (i * 0x10);
                 ret = sendAndReceive(&calibration_request, sizeof(calibration_request), &calibration_response, sizeof(calibration_response), two_events, 20 * MILLIS, 0x11);
                 if (ret == SAR_EXIT) goto cleanup;
                 if (ret == SAR_READERROR) goto disconnect;
