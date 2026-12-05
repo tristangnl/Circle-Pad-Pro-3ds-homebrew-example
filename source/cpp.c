@@ -229,6 +229,7 @@ void cppExit()
     
     svcSignalEvent(iruserExitEvent);
     threadJoin(iruserThread, 20 * MILLIS);
+    svcCloseHandle(iruserExitEvent);
 }
 
 bool cppGetConnected(void) {
