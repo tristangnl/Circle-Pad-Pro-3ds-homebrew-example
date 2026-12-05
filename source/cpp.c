@@ -225,6 +225,7 @@ void cppExit()
     if (AtomicDecrement(&iruserRefCount)) return;
 
     kOld = kHeld = kDown = kUp = 0;
+    cPos.dx = cPos.dy = 0;
     
     svcSignalEvent(iruserExitEvent);
     threadJoin(iruserThread, 20 * MILLIS);
@@ -356,7 +357,7 @@ static void iruserThreadFunc(void* param) {
                 __IRUSER_RequireConnection(1);
                 ret = svcWaitSynchronizationN(&synced_handle, two_events, 2, false, 14 * MILLIS);
                 if (R_DESCRIPTION(ret) != RD_TIMEOUT) {
-                    if (synced_handle == 0) goto connected;
+                    if (synced_handle == 0) goto calibration;
                     else goto cleanup;
                 }
                 __IRUSER_Disconnect();
@@ -366,7 +367,7 @@ static void iruserThreadFunc(void* param) {
             iruserDisconnect();
             svcWaitSynchronization(iruserExitEvent, 1000 * MILLIS);
         }
-        connected:
+        calibration:
         // Retrieve calibration data.
         CalibrationRequest calibration_request = {2, 100, 0, 0x40};
         CalibrationResponse calibration_response;
