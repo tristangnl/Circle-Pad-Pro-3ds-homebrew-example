@@ -194,7 +194,7 @@ Result cppInit(void)
     ret = svcCreateEvent(&iruserExitEvent, RESET_ONESHOT);
     if(R_FAILED(ret)) goto cleanup3;
 
-    iruserThread = threadCreate(iruserThreadFunc, NULL, 0x200, 0x28, 0, true);
+    iruserThread = threadCreate(iruserThreadFunc, NULL, 0x200, 0x28, 0, false);
     if (iruserThread == NULL) {
         ret = -1;
         goto cleanup4;
@@ -228,7 +228,9 @@ void cppExit()
     cPos.dx = cPos.dy = 0;
     
     svcSignalEvent(iruserExitEvent);
-    threadJoin(iruserThread, 20 * MILLIS);
+    threadJoin(iruserThread, U64_MAX);
+    threadFree(iruserThread);
+    iruserThread = NULL;
     svcCloseHandle(iruserExitEvent);
 }
 
