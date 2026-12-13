@@ -68,11 +68,18 @@ int main(int argc, char **argv){
 		hidCircleRead(&leftCirclePad);
 
 		if (kDownHid & KEY_A){ // run the applet program for the calibration of cpp. It doesn't work with the cstick yet.
-			if (cppToggle) cppExit(); //warning this is important (if using cpp) otherwise the applet will crash
-            extraPadConf conf;
-            extraPadInit(&conf);
-            extraPadLaunch(&conf);
-			if (cppToggle) cppInit();
+			if(new3ds){
+				irrstExit(); //Exit irrst service before launching calibration applet. This is important if using new3ds, otherwise C-Stick wont be detected.
+				extraPadLaunch(NULL); //C-Stick isn't calibrated with this applet, It is calibrated automatically by the system.
+				irrstInit();
+			}
+			else{
+				if (cppToggle) cppExit(); //warning this is important (if using cpp) otherwise the applet will crash
+				extraPadConf conf;
+				extraPadInit(&conf);
+				extraPadLaunch(&conf);
+				if (cppToggle) cppInit();
+			}
 		}
 		if(!new3ds){
 			cppScanInput();

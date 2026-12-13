@@ -21,6 +21,6 @@ void extraPadInit(extraPadConf *conf)
 
 bool extraPadLaunch(extraPadConf *conf)
 {
-    aptLaunchLibraryApplet(APPID_EXTRAPAD, conf, sizeof(*conf), 0);
-    return conf->recalibrated;
+    aptLaunchLibraryApplet(APPID_EXTRAPAD, conf,conf ? sizeof(*conf) : 0, 0);
+    return conf ? conf->recalibrated : false;
 }
